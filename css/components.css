@@ -109,6 +109,8 @@
 .cta-bar__row > .btn--primary, .cta-bar__row > .btn:disabled { flex: 1; }
 .cta-bar__row > .btn--secondary { flex: 0 0 128px; }
 .cta-bar__row > .btn--secondary:only-child { flex: 1; }
+/* 버튼이 셋이면 보조 버튼은 글자 폭만큼만 */
+.cta-bar__row:has(> :nth-child(3)) > .btn--secondary { flex: 0 0 auto; padding: 0 var(--sp-md); }
 
 /* TextField: 기본 / 포커스 / 오류 */
 .field { display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }

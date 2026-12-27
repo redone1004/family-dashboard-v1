@@ -53,7 +53,7 @@ FC.db = (() => {
       const snap = await tx.get(issueRef(id));
       const patch = snap.exists() ? build(snap.data()) : null;
       if (!patch) return null;
-      tx.update(issueRef(id), { ...patch, draft: patch.report ? fs.deleteField() : snap.data().draft || null });
+      tx.update(issueRef(id), { ...patch, draft: patch.report ? fs.deleteField() : 'draft' in patch ? patch.draft : snap.data().draft || null });
       Object.entries(photos).forEach(([name, src]) => {
         if (src) tx.set(photoRef(id, name), { src });
         else tx.delete(photoRef(id, name));

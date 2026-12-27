@@ -1,9 +1,9 @@
-/* 해시 라우터 + 이벤트 위임. #/list, #/new, #/issue/:id, #/report/:id, #/done/:id */
+/* 해시 라우터 + 이벤트 위임. #/list, #/new, #/edit/:id, #/issue/:id, #/report/:id, #/done/:id */
 FC.app = (() => {
   const { store, screens } = FC;
   const root = document.getElementById('app');
   const toastEl = document.getElementById('toast');
-  const ROUTES = { list: 'list', new: 'new', issue: 'detail', report: 'report', done: 'done', mine: 'mine', alerts: 'alerts', me: 'me', role: 'role' };
+  const ROUTES = { list: 'list', new: 'new', edit: 'edit', issue: 'detail', report: 'report', done: 'done', mine: 'mine', alerts: 'alerts', me: 'me', role: 'role' };
   const PLAIN = ['list', 'new', 'mine', 'alerts', 'me', 'role']; // id가 필요 없는 화면
   let current = null; // { name, id, screen }
   let toastTimer;
@@ -22,6 +22,7 @@ FC.app = (() => {
     const item = store.find(id);
     if (!item) return { redirect: '#/list' };
     if (name === 'report' && !store.canReport(item)) return { redirect: `#/issue/${id}` };
+    if (name === 'edit' && !store.canResubmit(item)) return { redirect: `#/issue/${id}` };
     if (name === 'done' && !item.report) return { redirect: `#/issue/${id}` };
     return { name, id };
   }
@@ -104,7 +105,7 @@ FC.app = (() => {
     if (composing) { stale = true; return; }
     const route = parseRoute();
     if (route.redirect || route.name !== current.name || route.id !== current.id) return render();
-    if (current.name !== 'report' && current.name !== 'new') rerender();
+    if (!['report', 'new', 'edit'].includes(current.name)) rerender();
   }
 
   /* 저장 작업: 중복 실행을 막고, 실패하면 이유를 알림 */

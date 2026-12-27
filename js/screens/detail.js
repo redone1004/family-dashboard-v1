@@ -9,6 +9,8 @@ FC.screens.detail = (() => {
     reported: ['다 했어요', 'report', 'amber'],
     closed: ['확인 완료', 'closed', 'green'],
     rejected: ['다시 부탁', 'rejected', 'red'],
+    declined: ['반려', 'close', 'red'],
+    resubmitted: ['수정해서 다시 부탁', 'send', 'blue'],
   };
   const loading = new Set();
 
@@ -68,8 +70,15 @@ FC.screens.detail = (() => {
         <button type="button" class="btn btn--primary" data-action="accept" data-key="primary">${icon('closed', 20, 2)}확인 완료</button>` });
     } else if (item.status === '완료보고') {
       main = '<button type="button" class="btn" disabled>확인 기다리는 중</button>';
+    } else if (store.canResubmit(item)) {
+      main = `<a class="btn btn--primary" href="#/edit/${item.id}" data-key="primary">${icon('send', 20, 2)}수정해서 다시 부탁</a>`;
+    } else if (item.status === '거절') {
+      main = '<button type="button" class="btn" disabled>수정 기다리는 중</button>';
     }
-    return ui.BottomCtaBar({ row: inquire + main });
+    const decline = store.canDecline(item) && !store.state.busy
+      ? `<button type="button" class="btn btn--secondary" data-action="decline" data-key="decline">${icon('close', 20, 2)}반려</button>`
+      : '';
+    return ui.BottomCtaBar({ row: inquire + decline + main });
   };
 
   const view = (id) => {
@@ -88,6 +97,7 @@ FC.screens.detail = (() => {
           <h1 tabindex="-1">${esc(item.title)}</h1>
           <div class="badge-row">${ui.StatusBadge(item.status)}${ui.PriorityLabel(item.priority, { pill: true })}${ui.DdayPill(item, { withDate: true })}</div>
         </div>
+        ${item.status === '거절' ? `<section class="section"><h2 class="section__title">반려 사유</h2><div class="panel prose"><p>${esc(item.declineReason || '-')}</p></div></section>` : ''}
         ${gallery(item)}
         ${info(item)}
         <section class="section">
@@ -137,6 +147,19 @@ FC.screens.detail = (() => {
       if (reason === null) return false;
       FC.app.save(() => store.review(context.id, false, reason.trim().slice(0, 100)), context, (ok) => {
         FC.app.toast(ok ? '다시 부탁했어요.' : '이미 상태가 바뀐 부탁이에요.');
+      });
+      return false;
+    },
+    decline(el, context) {
+      const input = window.prompt('반려하는 이유를 적어 주세요. 요청자에게 전달돼요.');
+      if (input === null) return false;
+      const reason = input.trim().slice(0, 100);
+      if (!reason) {
+        FC.app.toast('반려 사유를 적어야 요청자가 고칠 수 있어요.');
+        return false;
+      }
+      FC.app.save(() => store.decline(context.id, reason), context, (ok) => {
+        FC.app.toast(ok ? '반려했어요. 요청자에게 알림이 가요.' : '이미 상태가 바뀐 부탁이에요.');
       });
       return false;
     },

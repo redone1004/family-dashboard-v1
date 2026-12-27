@@ -8,6 +8,8 @@ FC.screens.alerts = (() => {
     reported: ['다 했다고 알렸어요', 'report', 'amber'],
     closed: ['확인이 끝났어요', 'closed', 'green'],
     rejected: ['다시 부탁이 왔어요', 'rejected', 'red'],
+    declined: ['부탁을 반려했어요', 'close', 'red'],
+    resubmitted: ['수정해서 다시 부탁했어요', 'send', 'blue'],
     comment: ['한마디가 왔어요', 'chat', 'gray'],
   };
 
@@ -22,7 +24,7 @@ FC.screens.alerts = (() => {
           <span class="timeline__dot tone-${tone}">${icon(ic, 14, 2)}</span>
           <span class="alert__text">
             <b>${esc(item.title)}</b>
-            <span>${h.type === 'comment' ? esc(h.text) : `${h.by ? `${esc(h.by)}: ` : ''}${label}`}</span>
+            <span>${h.type === 'comment' || h.type === 'declined' ? esc(h.text) : `${h.by ? `${esc(h.by)}: ` : ''}${label}`}</span>
           </span>
           <span class="alert__time">${esc(h.time)}</span>
         </a>`;

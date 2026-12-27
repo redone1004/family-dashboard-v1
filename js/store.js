@@ -3,7 +3,8 @@ window.FC = window.FC || {};
 /* 화면 상태 + 날짜 계산 + 지적 상태 변경 (저장은 FC.db) */
 FC.store = (() => {
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-  const STATUSES = ['접수', '대응중', '완료보고', '종결', '반려'];
+  /* '반려' = 요청자가 완료 확인을 돌려보냄(화면: 다시 부탁), '거절' = 받는 사람이 부탁을 돌려보냄(화면: 반려) */
+  const STATUSES = ['접수', '대응중', '완료보고', '종결', '반려', '거절'];
   const PRIORITIES = ['긴급', '보통', '낮음'];
   const PENDING = ['접수', '대응중', '반려'];
   const REPORT_TYPES = ['했어요', '일정 바꿔줘요', '안 해도 돼요'];
@@ -17,6 +18,7 @@ FC.store = (() => {
     comments: {}, // 입력 중인 코멘트
     photos: {},   // 불러온 사진 { id: { 'site-0': src, before: src } }
     form: null,   // 지적 등록 입력값
+    edits: {},    // 반려된 부탁 수정 중인 값
   };
 
   const pad = (n) => String(n).padStart(2, '0');
@@ -49,6 +51,8 @@ FC.store = (() => {
     due: date(doc.due),
     who: str(doc.who),
     desc: str(doc.desc),
+    declineReason: str(doc.declineReason),
+    revisedAt: Number(doc.revisedAt) || 0,
     assignee: str(doc.assignee),
     regDate: date(doc.regDate),
     regTime: str(doc.regTime),
@@ -67,7 +71,13 @@ FC.store = (() => {
   });
 
   const setItems = (docs) => {
-    state.items = docs.filter((d) => /^[\w-]+$/.test(d.id)).map(normalize);
+    const items = docs.filter((d) => /^[\w-]+$/.test(d.id)).map(normalize);
+    /* 다른 기기에서 수정해 다시 부탁했으면 받아 둔 사진을 버리고 새로 불러옴 */
+    items.forEach((x) => {
+      const old = find(x.id);
+      if (old && old.revisedAt !== x.revisedAt) delete state.photos[x.id];
+    });
+    state.items = items;
     state.error = null;
   };
 
@@ -93,6 +103,62 @@ FC.store = (() => {
   };
   const unreadCount = () => { const seen = FC.role.seen(); return alerts().filter((a) => a.h.at > seen).length; };
 
+  /* ---------- 반려 → 수정 → 재요청 ---------- */
+  const canDecline = (x) => isPending(x) && x.trade === FC.role.get();
+  const canResubmit = (x) => x.status === '거절' && (x.who === FC.role.get() || FC.role.isKing());
+
+  async function decline(id, reason) {
+    const name = FC.CONFIG.userName;
+    const patch = await FC.db.transition(id, (data) => (isPending(data) && data.trade === FC.role.get()
+      ? { status: '거절', declineReason: reason, history: [...arr(data.history), event('declined', `${name}님이 반려했어요. (${reason})`)] }
+      : null));
+    if (patch) apply(id, patch);
+    return !!patch;
+  }
+
+  /* 사진은 다 불러오기 전까지 null (그 상태로 보내면 기존 사진이 지워지므로 제출을 막음) */
+  function getEdit(id) {
+    if (state.edits[id]) return state.edits[id];
+    const x = find(id);
+    state.edits[id] = {
+      title: x.title, trade: x.trade, priority: x.priority, due: x.due, who: x.who, desc: x.desc,
+      photos: x.photoCount ? null : [],
+    };
+    return state.edits[id];
+  }
+
+  async function loadEditPhotos(id) {
+    await loadPhotos(id);
+    const photos = state.photos[id];
+    getEdit(id).photos = Object.keys(photos).filter((k) => k.startsWith('site-')).sort().map((k) => photos[k]).filter(Boolean);
+  }
+
+  async function resubmit(id, maxPhotos) {
+    const f = getEdit(id);
+    if (!formRequirements(f).ready || !f.photos) return false;
+    const name = FC.CONFIG.userName;
+    const fields = {
+      title: f.title.trim(), trade: f.trade, priority: f.priority, due: f.due, who: f.who.trim(), desc: f.desc.trim(),
+      photoCount: f.photos.length,
+      thumb: f.photos.length ? await FC.image.shrink(f.photos[0], 160) : '',
+    };
+    /* 남는 사진 칸과 지난 완료보고 사진은 삭제 */
+    const writes = { action: null, before: null, after: null };
+    for (let i = 0; i < Math.max(maxPhotos, find(id)?.photoCount || 0); i += 1) writes[`site-${i}`] = f.photos[i] || null;
+    const patch = await FC.db.transition(id, (data) => (data.status === '거절'
+      ? {
+        ...fields, status: '접수', declineReason: '', report: null, draft: null, doneDate: '', revisedAt: Date.now(),
+        history: [...arr(data.history), event('resubmitted', `${name}님이 수정해서 다시 부탁했어요.`)],
+      }
+      : null), writes);
+    if (!patch) return false;
+    apply(id, patch);
+    state.photos[id] = Object.fromEntries(f.photos.map((src, i) => [`site-${i}`, src]));
+    delete state.edits[id];
+    delete state.drafts[id];
+    return true;
+  }
+
   /* 관리자 모드(왕)에서만 삭제 */
   async function deleteIssue(id) {
     if (!FC.role.isAdmin()) throw new Error('관리자 모드가 꺼져 있어요.');
@@ -100,6 +166,7 @@ FC.store = (() => {
     if (state.items) state.items = state.items.filter((x) => x.id !== id);
     delete state.photos[id];
     delete state.drafts[id];
+    delete state.edits[id];
   }
 
   function matches(x, filter) {
@@ -243,6 +310,7 @@ FC.store = (() => {
   return {
     state, setItems, find, today, addDays, mmdd, weekday, dday, isPending, isSoon, canReport, matches, visibleItems,
     mine, requested, alerts, unreadCount, deleteIssue, canConfirm, review,
+    canDecline, canResubmit, decline, getEdit, loadEditPhotos, resubmit,
     getForm, formRequirements, createIssue, startWork, addComment, loadPhotos,
     getDraft, saveDraft, requirements, submit,
   };

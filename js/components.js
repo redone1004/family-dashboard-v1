@@ -12,6 +12,7 @@ FC.ui = (() => {
     '완료보고': { tone: 'amber', icon: 'report' },
     '종결': { tone: 'green', icon: 'closed' },
     '반려': { tone: 'red', icon: 'rejected' },
+    '거절': { tone: 'red', icon: 'close' },
   };
   const PRIORITY = { '긴급': 'urgent', '보통': 'normal', '낮음': 'low' };
 
