@@ -5,10 +5,12 @@ FC.screens.alerts = (() => {
   const KIND = {
     received: ['새 부탁이 왔어요', 'plus', 'gray'],
     started: ['부탁을 시작했어요', 'play', 'blue'],
-    reported: ['다 했다고 알렸어요', 'report', 'amber'],
+    reported: ['완료했다고 알렸어요', 'report', 'amber'],
+    postponed: ['연기를 요청했어요', 'clock', 'amber'],
+    approved: ['연기를 승인했어요', 'check', 'blue'],
     closed: ['확인이 끝났어요', 'closed', 'green'],
     rejected: ['다시 부탁이 왔어요', 'rejected', 'red'],
-    declined: ['부탁을 반려했어요', 'close', 'red'],
+    declined: ['부탁을 거절했어요', 'close', 'red'],
     resubmitted: ['수정해서 다시 부탁했어요', 'send', 'blue'],
     comment: ['한마디가 왔어요', 'chat', 'gray'],
   };

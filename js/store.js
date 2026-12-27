@@ -3,11 +3,14 @@ window.FC = window.FC || {};
 /* 화면 상태 + 날짜 계산 + 지적 상태 변경 (저장은 FC.db) */
 FC.store = (() => {
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
-  /* '반려' = 요청자가 완료 확인을 돌려보냄(화면: 다시 부탁), '거절' = 받는 사람이 부탁을 돌려보냄(화면: 반려) */
+  /* '반려' = 요청자가 완료 확인을 돌려보냄(화면: 다시 부탁), '거절' = 받는 사람이 거절함 */
   const STATUSES = ['접수', '대응중', '완료보고', '종결', '반려', '거절'];
   const PRIORITIES = ['긴급', '보통', '낮음'];
   const PENDING = ['접수', '대응중', '반려'];
-  const REPORT_TYPES = ['했어요', '일정 바꿔줘요', '안 해도 돼요'];
+  const REPORT_TYPES = ['완료', '연기', '거절'];
+  /* 예전에 저장한 값 */
+  const OLD_TYPES = { '했어요': '완료', '일정 바꿔줘요': '연기', '안 해도 돼요': '거절' };
+  const reportType = (v) => OLD_TYPES[v] || str(v);
 
   const state = {
     items: null,  // null = 불러오는 중
@@ -65,7 +68,7 @@ FC.store = (() => {
   });
 
   const normalizeReport = (r) => ({
-    type: str(r.type), text: str(r.text), date: str(r.date), at: str(r.at),
+    type: reportType(r.type), text: str(r.text), date: str(r.date), at: str(r.at),
     notify: !!r.notify,
     targets: arr(r.targets).map(str),
   });
@@ -84,7 +87,7 @@ FC.store = (() => {
   const find = (id) => state.items?.find((x) => x.id === id);
   const isPending = (x) => PENDING.includes(x.status);
   const isSoon = (x) => isPending(x) && dday(x) <= 3;
-  const canReport = (x) => x.status === '대응중' || x.status === '반려';
+  const canReport = (x) => isPending(x);
 
   /* ---------- 내 할 일 · 알림 (역할 기준) ---------- */
   const byDue = (a, b) => dday(a) - dday(b);
@@ -103,18 +106,9 @@ FC.store = (() => {
   };
   const unreadCount = () => { const seen = FC.role.seen(); return alerts().filter((a) => a.h.at > seen).length; };
 
-  /* ---------- 반려 → 수정 → 재요청 ---------- */
+  /* ---------- 거절 → 수정 → 재요청 ---------- */
   const canDecline = (x) => isPending(x) && x.trade === FC.role.get();
   const canResubmit = (x) => x.status === '거절' && (x.who === FC.role.get() || FC.role.isKing());
-
-  async function decline(id, reason) {
-    const name = FC.CONFIG.userName;
-    const patch = await FC.db.transition(id, (data) => (isPending(data) && data.trade === FC.role.get()
-      ? { status: '거절', declineReason: reason, history: [...arr(data.history), event('declined', `${name}님이 반려했어요. (${reason})`)] }
-      : null));
-    if (patch) apply(id, patch);
-    return !!patch;
-  }
 
   /* 사진은 다 불러오기 전까지 null (그 상태로 보내면 기존 사진이 지워지므로 제출을 막음) */
   function getEdit(id) {
@@ -243,6 +237,11 @@ FC.store = (() => {
     const name = FC.CONFIG.userName;
     const patch = await FC.db.transition(id, (data) => {
       if (data.status !== '완료보고') return null;
+      /* 연기 승인은 끝내는 게 아니라 기한을 옮기고 계속 진행 */
+      if (accept && reportType(data.report?.type) === '연기') {
+        const due = date(data.report.date);
+        return { status: '대응중', due, report: null, history: [...arr(data.history), event('approved', `${name}님이 연기를 승인했어요. 새 기한 ${mmdd(due)}`)] };
+      }
       return accept
         ? { status: '종결', doneDate: today(), history: [...arr(data.history), event('closed', `${name}님이 확인했어요. 고마워요!`)] }
         : { status: '반려', history: [...arr(data.history), event('rejected', `${name}님이 다시 부탁했어요.${reason ? ` (${reason})` : ''}`)] };
@@ -264,7 +263,7 @@ FC.store = (() => {
     const item = find(id);
     const saved = item.draft || {};
     const draft = {
-      type: REPORT_TYPES.includes(saved.type) ? saved.type : '했어요',
+      type: REPORT_TYPES.includes(reportType(saved.type)) ? reportType(saved.type) : '완료',
       text: str(saved.text),
       photos: { action: null },
       notify: saved.notify ?? true,
@@ -288,7 +287,11 @@ FC.store = (() => {
   }
 
   function requirements(d) {
-    const list = [['처리 방법', !!d.type], ['날짜', !!d.date]]; // 처리 내용은 선택
+    /* 거절은 사유가, 연기는 내일 이후 날짜가 필요 */
+    const last = d.type === '거절' ? ['거절 사유', !!d.text.trim()]
+      : d.type === '연기' ? ['새 날짜', d.date > today()]
+        : ['날짜', !!d.date];
+    const list = [['처리 방법', !!d.type], last];
     const done = list.filter((r) => r[1]).length;
     return { done, total: list.length, ready: done === list.length, missing: list.filter((r) => !r[1]).map((r) => r[0]) };
   }
@@ -296,10 +299,22 @@ FC.store = (() => {
   async function submit(id) {
     const draft = getDraft(id);
     if (!requirements(draft).ready) return false;
-    const report = { ...draftValues(draft), at: now() };
-    const patch = await FC.db.transition(id, (data) => (canReport(data)
-      ? { status: '완료보고', report, history: [...arr(data.history), event('reported', `${FC.CONFIG.userName}님이 다 했다고 알렸어요.`)] }
-      : null), draft.photos);
+    const name = FC.CONFIG.userName;
+    let patch;
+    if (draft.type === '거절') {
+      const reason = draft.text.trim().slice(0, 500);
+      patch = await FC.db.transition(id, (data) => (isPending(data) && data.trade === FC.role.get()
+        ? { status: '거절', declineReason: reason, report: null, draft: null, history: [...arr(data.history), event('declined', `${name}님이 거절했어요. (${reason})`)] }
+        : null));
+    } else {
+      const report = { ...draftValues(draft), at: now() };
+      const [type, text] = draft.type === '연기'
+        ? ['postponed', `${name}님이 ${mmdd(draft.date)}로 연기를 요청했어요.`]
+        : ['reported', `${name}님이 완료했다고 알렸어요.`];
+      patch = await FC.db.transition(id, (data) => (canReport(data)
+        ? { status: '완료보고', report, history: [...arr(data.history), event(type, text)] }
+        : null), draft.photos);
+    }
     if (!patch) return false;
     apply(id, { ...patch, draft: null });
     delete state.photos[id];
@@ -310,7 +325,7 @@ FC.store = (() => {
   return {
     state, setItems, find, today, addDays, mmdd, weekday, dday, isPending, isSoon, canReport, matches, visibleItems,
     mine, requested, alerts, unreadCount, deleteIssue, canConfirm, review,
-    canDecline, canResubmit, decline, getEdit, loadEditPhotos, resubmit,
+    canDecline, canResubmit, getEdit, loadEditPhotos, resubmit,
     getForm, formRequirements, createIssue, startWork, addComment, loadPhotos,
     getDraft, saveDraft, requirements, submit,
   };

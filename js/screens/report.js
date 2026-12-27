@@ -1,18 +1,18 @@
-/* 완료보고 작성 */
+/* 답하기: 완료 · 연기 · 거절 */
 FC.screens.report = (() => {
   const { store, ui, icon, esc } = FC;
 
-  const TYPES = ['했어요', '일정 바꿔줘요', '안 해도 돼요'];
+  const TYPES = ['완료', '연기', '거절'];
   const TARGETS = FC.TRADES;
-  const DATE_OFFSETS = [0, 1, 2]; // 오늘, 내일, 모레
   const MAX = 500;
-  const phrases = () => [
-    '부탁한 대로 다 했어요!',
-    '조금 늦어질 것 같아요. 다른 날로 바꿔 주세요.',
-    '이번엔 안 해도 괜찮을 것 같아요.',
-  ];
+  const PHRASES = {
+    '완료': ['부탁한 대로 다 했어요!'],
+    '연기': ['조금 늦어질 것 같아요. 다른 날로 바꿔 주세요.'],
+    '거절': ['이번엔 하기 어려워요.', '내용을 조금 더 자세히 적어 주세요.'],
+  };
 
-  const textError = () => ''; // 처리 내용은 선택이라 오류 없음
+  /* 내용은 거절할 때만 필수 */
+  const textError = (d) => (d.type === '거절' && d.touched.text && !d.text.trim() ? '거절 사유를 적어 주세요' : '');
   const dateError = (d) => (d.touched.date && !d.date ? '필수 항목입니다' : '');
 
   const section = (title, body, { required, hint, extra = '' } = {}) => `
@@ -26,7 +26,8 @@ FC.screens.report = (() => {
       ${body}
     </section>`;
 
-  const dateChips = (d) => DATE_OFFSETS.map(store.addDays).map((iso) => ui.FilterChip({
+  /* 연기는 내일부터, 완료는 오늘부터 */
+  const dateChips = (d) => (d.type === '연기' ? [1, 2, 3] : [0, 1, 2]).map(store.addDays).map((iso) => ui.FilterChip({
     label: `${store.mmdd(iso)}(${store.weekday(iso)})`, value: iso, selected: d.date === iso, action: 'date',
   })).join('');
 
@@ -61,7 +62,7 @@ FC.screens.report = (() => {
     return `
       <header class="header">
         <a class="icon-btn" href="#/issue/${id}" aria-label="닫기">${icon('close')}</a>
-        <h1 class="header__title header__title--center" tabindex="-1">다 했어요</h1>
+        <h1 class="header__title header__title--center" tabindex="-1">${d.type} 알리기</h1>
         <button type="button" class="icon-btn btn--text" style="min-width:68px;font-weight:700" data-action="save" data-key="save">${d.saved ? '저장됨' : '임시저장'}</button>
       </header>
       <div class="body body--form">
@@ -73,21 +74,22 @@ FC.screens.report = (() => {
           ${d.summaryOpen ? `<div class="summary__body">${item.trade}에게 · ${esc(item.who)}의 부탁<br>${esc(item.desc)}</div>` : ''}
         </section>
 
-        ${section('처리 방법', `<div class="wrap" role="radiogroup" aria-label="처리 방법">${TYPES.map((t) =>
+        ${section('처리 방법', `<div class="wrap" role="radiogroup" aria-label="처리 방법">${TYPES.filter((t) => t !== '거절' || store.canDecline(item)).map((t) =>
           ui.FilterChip({ label: t, selected: d.type === t, action: 'type', role: 'radio' })).join('')}</div>`, { required: true })}
 
-        ${section('처리 내용 (선택)', `
-          ${d.phraseOpen ? `<div class="phrases">${phrases().map((p, i) =>
+        ${section(d.type === '거절' ? '거절 사유' : '처리 내용 (선택)', `
+          ${d.phraseOpen ? `<div class="phrases">${(PHRASES[d.type] || []).map((p, i) =>
             `<button type="button" data-action="phrase" data-value="${i}">${esc(p)}</button>`).join('')}</div>` : ''}
           ${ui.TextField({
-            id: 'text', label: '처리 내용', hideLabel: true, value: d.text, multiline: true, counter: true,
+            id: 'text', label: d.type === '거절' ? '거절 사유' : '처리 내용', hideLabel: true, value: d.text, multiline: true, counter: true,
             help: '', error: textError(d),
-            attrs: `maxlength="${MAX}" placeholder="어떻게 했는지 가족이 알기 쉽게 적어 주세요."`,
+            attrs: `maxlength="${MAX}" placeholder="${d.type === '거절' ? '왜 어려운지 적어 주세요. 요청자에게 전달돼요.' : '가족이 알기 쉽게 적어 주세요.'}"`,
           })}`, {
           extra:`<button type="button" class="btn btn--small" aria-expanded="${d.phraseOpen}" data-action="phrases" data-key="phrases">${icon('phrase', 16, 2)}자주 쓰는 말</button>`,
+          required: d.type === '거절',
         })}
 
-        ${section('행동 사진', `<div class="shots">${shot(d, 'action', '행동 사진')}</div>`, { hint: '선택' })}
+        ${d.type === '거절' ? '' : `${section('행동 사진', `<div class="shots">${shot(d, 'action', '행동 사진')}</div>`, { hint: '선택' })}
 
         <section class="panel form-section">
           <div class="switch-row">
@@ -98,9 +100,9 @@ FC.screens.report = (() => {
             ui.FilterChip({ label: t, selected: d.targets.includes(t), action: 'target' })).join('')}</div>` : ''}
         </section>
 
-        ${section(d.type === '일정 바꿔줘요' ? '언제로 바꿀까요?' : '완료 날짜', `
-          ${ui.TextField({ id: 'date', label: '날짜', hideLabel: true, type: 'date', value: d.date, error: dateError(d), attrs: `min="${store.today()}"` })}
-          <div class="wrap" data-slot="date-chips">${dateChips(d)}</div>`, { required: true })}
+        ${section(d.type === '연기' ? '언제로 미룰까요?' : '완료 날짜', `
+          ${ui.TextField({ id: 'date', label: '날짜', hideLabel: true, type: 'date', value: d.date, error: dateError(d), attrs: `min="${d.type === '연기' ? store.addDays(1) : store.today()}"` })}
+          <div class="wrap" data-slot="date-chips">${dateChips(d)}</div>`, { required: true })}`}
       </div>
       <div data-slot="submit">${submitBar(d)}</div>`;
   };
@@ -108,7 +110,8 @@ FC.screens.report = (() => {
   /* 입력 중에는 전체를 다시 그리지 않고 파생 영역만 갱신 (포커스·한글 조합 유지) */
   const refresh = (root, d) => {
     root.querySelector('[data-slot="submit"]').innerHTML = submitBar(d);
-    root.querySelector('[data-slot="date-chips"]').innerHTML = dateChips(d);
+    const chips = root.querySelector('[data-slot="date-chips"]');
+    if (chips) chips.innerHTML = dateChips(d);
     const save = root.querySelector('[data-key="save"]');
     save.textContent = d.saved ? '저장됨' : '임시저장';
   };
@@ -167,10 +170,11 @@ FC.screens.report = (() => {
     phrases(el, { id }) { const d = store.getDraft(id); d.phraseOpen = !d.phraseOpen; },
     type: edit((d, el) => {
       d.type = el.dataset.value;
-      if (d.type === '일정 바꿔줘요' && d.date <= store.today()) d.date = store.addDays(1);
+      d.phraseOpen = false;
+      if (d.type === '연기' && d.date <= store.today()) d.date = store.addDays(1);
     }),
     phrase: edit((d, el) => {
-      const add = phrases()[el.dataset.value];
+      const add = PHRASES[d.type][el.dataset.value];
       d.text = (d.text ? `${d.text}\n${add}` : add).slice(0, MAX);
       d.phraseOpen = false;
     }),
@@ -193,12 +197,16 @@ FC.screens.report = (() => {
       return false;
     },
     submit(el, context) {
+      const declined = store.getDraft(context.id).type === '거절';
       FC.app.save(() => store.submit(context.id), context, (ok) => {
-        if (ok) FC.app.go(`#/done/${context.id}`, { replace: true });
+        if (ok && declined) {
+          FC.app.go(`#/issue/${context.id}`, { replace: true });
+          FC.app.toast('거절했어요. 요청자에게 알림이 가요.');
+        } else if (ok) FC.app.go(`#/done/${context.id}`, { replace: true });
         else FC.app.toast('상태가 바뀌어서 알릴 수 없어요.');
       });
       return false;
     },
   };
-  return { title: '다 했어요', view, actions, onInput, onBlur };
+  return { title: '답하기', view, actions, onInput, onBlur };
 })();

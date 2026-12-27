@@ -1,4 +1,4 @@
-/* 부탁 등록 + 반려된 부탁 수정(재요청) */
+/* 부탁 등록 + 거절된 부탁 수정(재요청) */
 (() => {
   const { store, ui, icon, esc } = FC;
   const PRIORITIES = ['긴급', '보통', '낮음'];
@@ -49,7 +49,7 @@
         <span class="icon-btn" aria-hidden="true"></span>
       </header>
       <div class="body body--form">
-        <div class="new-hero">${FC.mascot('chiikawa', 56)}<p>${id ? `반려 사유: ${esc(item.declineReason || '-')}` : '누구에게 뭘 부탁할까요?'}</p></div>
+        <div class="new-hero">${FC.mascot('chiikawa', 56)}<p>${id ? `거절 사유: ${esc(item.declineReason || '-')}` : '누구에게 뭘 부탁할까요?'}</p></div>
         ${section('기본 정보', `
           ${ui.TextField({ id: 'title', label: '제목', value: f.title, attrs: 'maxlength="100"' })}
           ${ui.TextField({ id: 'who', label: '요청자', value: f.who, attrs: 'maxlength="50"' })}

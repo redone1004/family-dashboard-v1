@@ -6,10 +6,12 @@ FC.screens.detail = (() => {
     received: ['부탁 도착', 'check', 'gray'],
     comment: ['한마디', 'chat', 'gray'],
     started: ['시작했어요', 'play', 'blue'],
-    reported: ['다 했어요', 'report', 'amber'],
+    reported: ['완료', 'report', 'amber'],
+    postponed: ['연기 요청', 'clock', 'amber'],
+    approved: ['연기 승인', 'check', 'blue'],
     closed: ['확인 완료', 'closed', 'green'],
     rejected: ['다시 부탁', 'rejected', 'red'],
-    declined: ['반려', 'close', 'red'],
+    declined: ['거절', 'close', 'red'],
     resubmitted: ['수정해서 다시 부탁', 'send', 'blue'],
   };
   const loading = new Set();
@@ -45,11 +47,11 @@ FC.screens.detail = (() => {
     const { report } = item;
     const photos = store.state.photos[item.id] || {};
     const shots = [['action', '행동 사진'], ['before', '하기 전'], ['after', '한 후']].filter(([k]) => photos[k]);
-    return `<section class="section"><h2 class="section__title">다 했어요 알림</h2>
+    return `<section class="section"><h2 class="section__title">보낸 답</h2>
       ${rows([
         ['처리 방법', report.type],
         ...(report.text ? [['처리 내용', report.text]] : []),
-        [report.type === '일정 바꿔줘요' ? '바꿀 날짜' : '완료 날짜', report.date.replace(/-/g, '.')],
+        [report.type === '연기' ? '새 날짜' : '완료 날짜', report.date.replace(/-/g, '.')],
       ])}
       ${shots.length ? `<div class="shots">${shots.map(([k, label]) => `<div class="shot"><img src="${esc(photos[k])}" alt="${label} 사진"><span class="shot__label">${label}</span></div>`).join('')}</div>` : ''}
     </section>`;
@@ -58,16 +60,19 @@ FC.screens.detail = (() => {
   const cta = (item) => {
     const inquire = `<button type="button" class="btn btn--secondary" data-action="inquire">${icon('chat', 20)}물어보기</button>`;
     let main = '';
-    if (item.status === '접수') {
-      main = store.state.busy
-        ? '<button type="button" class="btn" disabled>저장 중…</button>'
-        : `<button type="button" class="btn btn--primary" data-action="start" data-key="primary">${icon('play', 20, 2)}시작할게요</button>`;
-    } else if (store.canReport(item)) {
-      main = `<a class="btn btn--primary" href="#/report/${item.id}" data-key="primary">${icon('report', 20, 2)}다 했어요</a>`;
+    /* 답하기 전: 거절(받는 사람만) · 연기 · 시작 또는 완료 */
+    if (store.canReport(item)) {
+      if (store.state.busy) return ui.BottomCtaBar({ row: '<button type="button" class="btn" disabled>저장 중…</button>' });
+      const answer = (type, ic, style) => `<button type="button" class="btn btn--${style}" data-action="respond" data-value="${type}" data-key="respond-${type}">${icon(ic, 20, 2)}${type}</button>`;
+      return ui.BottomCtaBar({ row: (store.canDecline(item) ? answer('거절', 'close', 'secondary') : '')
+        + answer('연기', 'clock', 'secondary')
+        + (item.status === '접수'
+          ? `<button type="button" class="btn btn--primary" data-action="start" data-key="primary">${icon('play', 20, 2)}시작할게요</button>`
+          : answer('완료', 'report', 'primary')) });
     } else if (store.canConfirm(item)) {
       if (store.state.busy) return ui.BottomCtaBar({ row: '<button type="button" class="btn" disabled>저장 중…</button>' });
       return ui.BottomCtaBar({ row: `<button type="button" class="btn btn--secondary" data-action="reject" data-key="reject">${icon('rejected', 20, 2)}다시 부탁</button>
-        <button type="button" class="btn btn--primary" data-action="accept" data-key="primary">${icon('closed', 20, 2)}확인 완료</button>` });
+        <button type="button" class="btn btn--primary" data-action="accept" data-key="primary">${icon('closed', 20, 2)}${item.report?.type === '연기' ? '연기 승인' : '확인 완료'}</button>` });
     } else if (item.status === '완료보고') {
       main = '<button type="button" class="btn" disabled>확인 기다리는 중</button>';
     } else if (store.canResubmit(item)) {
@@ -75,10 +80,7 @@ FC.screens.detail = (() => {
     } else if (item.status === '거절') {
       main = '<button type="button" class="btn" disabled>수정 기다리는 중</button>';
     }
-    const decline = store.canDecline(item) && !store.state.busy
-      ? `<button type="button" class="btn btn--secondary" data-action="decline" data-key="decline">${icon('close', 20, 2)}반려</button>`
-      : '';
-    return ui.BottomCtaBar({ row: inquire + decline + main });
+    return ui.BottomCtaBar({ row: inquire + main });
   };
 
   const view = (id) => {
@@ -97,7 +99,7 @@ FC.screens.detail = (() => {
           <h1 tabindex="-1">${esc(item.title)}</h1>
           <div class="badge-row">${ui.StatusBadge(item.status)}${ui.PriorityLabel(item.priority, { pill: true })}${ui.DdayPill(item, { withDate: true })}</div>
         </div>
-        ${item.status === '거절' ? `<section class="section"><h2 class="section__title">반려 사유</h2><div class="panel prose"><p>${esc(item.declineReason || '-')}</p></div></section>` : ''}
+        ${item.status === '거절' ? `<section class="section"><h2 class="section__title">거절 사유</h2><div class="panel prose"><p>${esc(item.declineReason || '-')}</p></div></section>` : ''}
         ${gallery(item)}
         ${info(item)}
         <section class="section">
@@ -136,9 +138,17 @@ FC.screens.detail = (() => {
       });
       return false;
     },
+    respond(el, { id }) {
+      const draft = store.getDraft(id);
+      draft.type = el.dataset.value;
+      if (draft.type === '연기' && draft.date <= store.today()) draft.date = store.addDays(1);
+      FC.app.go(`#/report/${id}`);
+      return false;
+    },
     accept(el, context) {
+      const postpone = store.find(context.id)?.report?.type === '연기';
       FC.app.save(() => store.review(context.id, true), context, (ok) => {
-        FC.app.toast(ok ? '확인 완료! 고마운 마음을 전했어요.' : '이미 상태가 바뀐 부탁이에요.');
+        FC.app.toast(ok ? (postpone ? '연기를 승인했어요. 기한을 바꿨어요.' : '확인 완료! 고마운 마음을 전했어요.') : '이미 상태가 바뀐 부탁이에요.');
       });
       return false;
     },
@@ -147,19 +157,6 @@ FC.screens.detail = (() => {
       if (reason === null) return false;
       FC.app.save(() => store.review(context.id, false, reason.trim().slice(0, 100)), context, (ok) => {
         FC.app.toast(ok ? '다시 부탁했어요.' : '이미 상태가 바뀐 부탁이에요.');
-      });
-      return false;
-    },
-    decline(el, context) {
-      const input = window.prompt('반려하는 이유를 적어 주세요. 요청자에게 전달돼요.');
-      if (input === null) return false;
-      const reason = input.trim().slice(0, 100);
-      if (!reason) {
-        FC.app.toast('반려 사유를 적어야 요청자가 고칠 수 있어요.');
-        return false;
-      }
-      FC.app.save(() => store.decline(context.id, reason), context, (ok) => {
-        FC.app.toast(ok ? '반려했어요. 요청자에게 알림이 가요.' : '이미 상태가 바뀐 부탁이에요.');
       });
       return false;
     },
