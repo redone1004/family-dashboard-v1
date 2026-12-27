@@ -47,27 +47,37 @@
 .chip__count { font-size: var(--fs-caption); opacity: .85; }
 .chip.is-selected { background: var(--navy); border-color: var(--navy); color: var(--on-primary); font-weight: 700; }
 
-/* IssueCard */
+/* 가족 색 */
+.role--king { --role: var(--king); }
+.role--queen { --role: var(--queen); }
+.role--princess { --role: var(--princess); }
+
+/* 누가 → 누구에게 */
+.route, .person { display: inline-flex; align-items: center; min-width: 0; }
+.route { gap: var(--sp-sm); }
+.person { gap: 6px; font-size: var(--fs-caption); font-weight: 700; }
+.person__face { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); }
+.person__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route__arrow { color: var(--ink2); }
+
+/* IssueCard: 위쪽 띠 색이 받는 사람 */
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-md);
-  padding: var(--sp-lg);
   background: var(--surface);
-  border: 1px solid var(--line);
   border-radius: var(--radius);
+  box-shadow: 0 2px 0 var(--line);
+  overflow: hidden;
 }
+.card__route { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-sm); padding: var(--sp-sm) var(--sp-md); background: var(--role, var(--gray-bg)); }
+.card__main { display: flex; align-items: flex-start; gap: var(--sp-md); padding: var(--sp-md) var(--sp-lg) var(--sp-sm); }
+.card__title { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; line-height: 1.4; letter-spacing: -.2px; overflow-wrap: anywhere; }
+.card__thumb { flex: none; width: 64px; height: 64px; border-radius: var(--radius-sm); object-fit: cover; }
+.card__bottom { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-sm); padding: 0 var(--sp-lg) var(--sp-md); }
+.card__date { margin-left: auto; font-size: var(--fs-badge); color: var(--ink3); }
+/* 완료 화면의 번호 줄 */
 .card__top { display: flex; align-items: center; gap: var(--sp-sm); }
 .card__id { flex: 1; font-size: var(--fs-caption); font-weight: 500; color: var(--ink3); letter-spacing: .2px; }
-.card__main { display: flex; gap: var(--sp-md); }
-.card__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.card__title { font-size: var(--fs-section); font-weight: 700; line-height: 1.4; letter-spacing: -.2px; }
-.card__meta { font-size: var(--fs-caption); line-height: 1.5; color: var(--ink2); }
-.card__thumb { width: 80px; height: 80px; flex: none; border-radius: var(--radius-sm); overflow: hidden; }
-.card__thumb img { display: block; object-fit: cover; }
-.card__nophoto { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; background: var(--gray-bg); color: var(--ink3); }
-.card__bottom { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-sm); }
-.card__who { flex: 1; min-width: 0; text-align: right; font-size: var(--fs-badge); color: var(--ink3); }
 
 /* 버튼 · BottomCtaBar */
 .btn {

@@ -37,8 +37,6 @@ FC.screens.detail = (() => {
   const rows = (pairs) => `<dl class="panel info">${pairs.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || '-')}</dd></div>`).join('')}</dl>`;
 
   const info = (item) => rows([
-    ['받는 사람', item.trade],
-    ['요청자', item.who],
     ['처리 기한', `${item.due.replace(/-/g, '.')}(${store.weekday(item.due)})`],
     ['등록일', `${item.regDate.replace(/-/g, '.')}(${store.weekday(item.regDate)}) ${item.regTime}`],
   ]);
@@ -89,13 +87,14 @@ FC.screens.detail = (() => {
     return `
       <header class="header">
         <a class="icon-btn" href="#/list" aria-label="목록으로 돌아가기">${icon('chevronLeft')}</a>
-        <div class="header__title header__title--center" style="font-size:16px">${item.id}</div>
+        <div class="header__title header__title--center" style="font-size:16px">부탁 상세</div>
         ${FC.role.isAdmin()
           ? `<button type="button" class="icon-btn" style="color:var(--red)" aria-label="이 글 삭제" data-action="remove" data-key="remove">${icon('trash', 24, 2)}</button>`
           : `<button type="button" class="icon-btn" aria-label="더보기" data-action="todo">${icon('more', 24, 3)}</button>`}
       </header>
       <div class="body">
         <div class="detail-head">
+          ${ui.Route(item)}
           <h1 tabindex="-1">${esc(item.title)}</h1>
           <div class="badge-row">${ui.StatusBadge(item.status)}${ui.PriorityLabel(item.priority, { pill: true })}${ui.DdayPill(item, { withDate: true })}</div>
         </div>

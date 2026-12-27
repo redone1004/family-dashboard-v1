@@ -4,7 +4,7 @@
  * 파일을 새로 추가하면 SHELL에 넣고 VERSION을 올리세요.
  */
 const PREFIX = 'family-';
-const VERSION = `${PREFIX}v1`;
+const VERSION = `${PREFIX}v2`;
 
 const SHELL = [
   './', 'manifest.webmanifest',

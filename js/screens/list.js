@@ -60,16 +60,13 @@ FC.screens.list = (() => {
     return `
       <header class="header">
         <h1 class="header__title" tabindex="-1">우리 가족 부탁함</h1>
-        <a class="icon-btn" href="#/new" aria-label="부탁하기">${icon('plus')}</a>
+        <a class="header__add" href="#/new">${icon('plus', 16, 2.5)}부탁하기</a>
         <button type="button" class="icon-btn" aria-label="검색" aria-expanded="${list.searching}" data-action="search" data-key="search">${icon('search')}</button>
         <a class="icon-btn" href="#/alerts" aria-label="알림${unread ? `, 새 소식 ${unread}개` : ''}">${icon('bell')}${unread ? `<span class="icon-btn__dot" aria-hidden="true">${unread}</span>` : ''}</a>
       </header>
       ${list.searching ? `<div class="search-bar"><input type="search" class="field__input" data-field="query" data-key="query" value="${esc(list.query)}" placeholder="제목, 내용, 이름으로 찾기" aria-label="부탁 검색" autocomplete="off" enterkeyhint="search"></div>` : ''}
       <div class="body">
-        <div class="hero">
-          <div class="hero__mascots">${FC.mascot('chiikawa', 54)}${FC.mascot('hachiware', 54)}${FC.mascot('usagi', 54)}</div>
-          <p>오늘도 서로 도와요!<br><b>필요한 걸 부탁해 보세요</b></p>
-        </div>
+        ${ui.Greeting()}
         ${FC.pwa.card({ banner: true })}
         <div class="tiles">${tiles}</div>
         <div class="chips-scroll">${chips}</div>

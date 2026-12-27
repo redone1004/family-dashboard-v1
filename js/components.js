@@ -30,7 +30,7 @@ FC.ui = (() => {
     const d = store.dday(item);
     const text = d < 0 ? `기한 지남 D+${-d}` : d === 0 ? '오늘까지' : `D-${d}`;
     const tone = d < 0 || (withDate && d <= 3) ? 'over' : d <= 3 ? 'soon' : 'later';
-    const date = withDate ? ` · ${store.mmdd(item.due)}(${store.weekday(item.due)})까지` : '';
+    const date = withDate && d !== 0 ? ` · ${store.mmdd(item.due)}(${store.weekday(item.due)})까지` : '';
     return `<span class="dday dday--${tone}">${withDate ? icon('clock', 14, 2) : ''}${text}${date}</span>`;
   };
 
@@ -41,25 +41,49 @@ FC.ui = (() => {
     </button>`;
   };
 
-  const Thumbnail = (src) => (src
-    ? `<img src="${esc(src)}" width="80" height="80" alt="">`
-    : `<span class="card__nophoto">${icon('camera', 24)}</span>`);
+  /* 가족 색 클래스 (tone-* 와 달리 '누구'를 나타냄) */
+  const ROLE_KEY = { '왕': 'king', '여왕': 'queen', '공주': 'princess' };
+  const roleClass = (name) => (Object.hasOwn(ROLE_KEY, name) ? `role--${ROLE_KEY[name]}` : '');
+
+  /* 요청자는 직접 입력한 이름일 수 있어, 가족 역할일 때만 얼굴을 붙임 */
+  const Person = (name) => {
+    const info = Object.hasOwn(ROLE_KEY, name) ? FC.role.INFO[name] : null;
+    return `<span class="person">${info ? `<span class="person__face">${FC.mascot(info.mascot, 30, info.crown)}</span>` : ''}<span class="person__name">${esc(name)}</span></span>`;
+  };
+
+  /* 누가 → 누구에게 */
+  const Route = (item) => `<span class="route">${Person(item.who)}<span class="route__arrow" aria-hidden="true">→</span><span class="sr-only">님이 부탁, 받는 사람</span>${Person(item.trade)}</span>`;
 
   const IssueCard = (item) => `
-    <a class="card" href="#/issue/${item.id}" data-key="card-${item.id}">
-      <div class="card__top"><span class="card__id">${item.id}</span>${PriorityLabel(item.priority)}</div>
+    <a class="card ${roleClass(item.trade)}" href="#/issue/${item.id}" data-key="card-${item.id}">
+      <div class="card__route">${Route(item)}${item.priority === '보통' ? '' : PriorityLabel(item.priority, { pill: true })}</div>
       <div class="card__main">
-        <div class="card__text">
-          <div class="card__title">${esc(item.title)}</div>
-          <div class="card__meta">${item.trade}에게 부탁</div>
-        </div>
-        <div class="card__thumb" role="img" aria-label="${item.thumb ? '사진 썸네일' : '사진 없음'}">${Thumbnail(item.thumb)}</div>
+        <div class="card__title">${esc(item.title)}</div>
+        ${item.thumb ? `<img class="card__thumb" src="${esc(item.thumb)}" width="64" height="64" alt="사진 있음">` : ''}
       </div>
       <div class="card__bottom">
         ${StatusBadge(item.status)}${DdayPill(item)}
-        <span class="card__who">${esc(item.who)} · ${store.mmdd(item.regDate)}</span>
+        <span class="card__date">${store.mmdd(item.regDate)}</span>
       </div>
     </a>`;
+
+  /* 첫 화면 맨 위: 나에게 온 부탁 수와 가장 급한 것 */
+  const Greeting = () => {
+    const role = FC.role.get();
+    const info = FC.role.INFO[role];
+    const todo = store.state.items ? store.mine() : null;
+    const next = todo?.[0];
+    const title = !todo ? `${role}, 어서 와요` : next ? `${role}에게 온 부탁 ${todo.length}개` : `${role}, 할 일을 다 했어요`;
+    const body = !todo
+      ? '<span class="greet__sub">부탁을 확인하고 있어요.</span>'
+      : next
+        ? `<span class="greet__next"><span class="greet__what">${esc(next.title)}</span>${DdayPill(next)}</span>`
+        : '<span class="greet__sub">필요한 게 있으면 부탁해 보세요.</span>';
+    const inner = `<span class="greet__face">${FC.mascot(info.mascot, 76, info.crown)}</span>
+      <span class="greet__text"><span class="greet__title">${title}</span>${body}</span>`;
+    const cls = `greet ${roleClass(role)}`;
+    return next ? `<a class="${cls}" href="#/issue/${next.id}" data-key="greet">${inner}</a>` : `<div class="${cls}">${inner}</div>`;
+  };
 
   /* row: 가로 버튼 묶음, above: 버튼 위 영역(진행률 등) */
   const BottomCtaBar = ({ row, above = '' }) => `<div class="cta-bar">${above}<div class="cta-bar__row">${row}</div></div>`;
@@ -104,7 +128,7 @@ FC.ui = (() => {
     }).join('')}</nav>`;
   };
 
-  return { StatusBadge, PriorityLabel, DdayPill, FilterChip, IssueCard, BottomCtaBar, TextField, ProgressBar, Toggle, Checkbox, TabBar };
+  return { StatusBadge, PriorityLabel, DdayPill, FilterChip, Route, Greeting, IssueCard, BottomCtaBar, TextField, ProgressBar, Toggle, Checkbox, TabBar };
 })();
 
 FC.screens = {};
