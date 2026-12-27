@@ -112,6 +112,14 @@
 /* 버튼이 셋이면 보조 버튼은 글자 폭만큼만 */
 .cta-bar__row:has(> :nth-child(3)) > .btn--secondary { flex: 0 0 auto; padding: 0 var(--sp-md); }
 
+/* 홈 화면에 추가 안내 */
+.install { display: flex; flex-direction: column; gap: var(--sp-sm); padding: var(--sp-md) var(--sp-lg) var(--sp-lg); }
+.install__head { display: flex; align-items: center; justify-content: space-between; min-height: var(--touch); }
+.install__head h2 { font-size: var(--fs-body-lg); }
+.install__head .icon-btn { margin-right: calc(-1 * var(--sp-md)); }
+.install__steps { margin: 0; font-size: var(--fs-caption); line-height: var(--lh-long); color: var(--ink2); }
+ol.install__steps { padding-left: 20px; }
+
 /* TextField: 기본 / 포커스 / 오류 */
 .field { display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }
 .field__label { font-size: var(--fs-badge); color: var(--ink3); }

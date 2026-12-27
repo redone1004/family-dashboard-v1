@@ -33,6 +33,7 @@ FC.screens.me = (() => {
           <div class="tile tile--done"><span class="tile__value">${done}</span><span class="tile__label">끝낸 일</span></div>
         </div>
         ${admin}
+        ${FC.pwa.card()}
         <p class="hint" style="text-align:center">이 휴대폰에는 "${role}"로 저장되어 있어요.</p>
       </div>
       ${ui.TabBar('me')}`;

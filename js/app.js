@@ -139,6 +139,7 @@ FC.app = (() => {
   function run(el) {
     const name = el.dataset.action;
     if (name === 'todo') return toast('준비 중인 기능이에요.');
+    if (FC.pwa.has(name)) return FC.pwa.actions[name]();
     const action = current.screen.actions[name];
     if (action && action(el, context()) !== false) rerender();
   }

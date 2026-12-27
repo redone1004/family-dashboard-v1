@@ -3,6 +3,12 @@
 설계 작업자용 모바일 UI. 빌드 도구와 서버 없이 `index.html`을 브라우저로 열면 실행됩니다. (인터넷 연결 필요)
 다크 모드 미리보기: 주소 뒤에 `?theme=dark`.
 
+## 앱 설치 (PWA)
+- 구성: `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `icons/`, `vercel.json`
+- 안드로이드: Chrome에서 열고 `우리 가족 앱 설치하기`. 아이폰: Safari에서 공유 → 홈 화면에 추가.
+- 파일을 새로 추가하면 `sw.js`의 `SHELL`에 넣고 `VERSION`을 올리세요.
+- 인터넷이 없으면 화면만 열리고 가족 데이터는 불러오지 않습니다.
+
 ## 폴더 구조
 ```
 index.html

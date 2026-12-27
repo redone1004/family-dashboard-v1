@@ -70,6 +70,7 @@ FC.screens.list = (() => {
           <div class="hero__mascots">${FC.mascot('chiikawa', 54)}${FC.mascot('hachiware', 54)}${FC.mascot('usagi', 54)}</div>
           <p>오늘도 서로 도와요!<br><b>필요한 걸 부탁해 보세요</b></p>
         </div>
+        ${FC.pwa.card({ banner: true })}
         <div class="tiles">${tiles}</div>
         <div class="chips-scroll">${chips}</div>
         <div class="toolbar">
