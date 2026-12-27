@@ -12,7 +12,7 @@ FC.store = (() => {
     items: null,  // null = 불러오는 중
     error: null,
     busy: false,  // 저장 중(중복 제출 방지)
-    list: { filter: 'all', trade: '전체', sort: 'due', scrollTop: 0, chipsLeft: 0 },
+    list: { filter: 'all', trade: '전체', sort: 'due', searching: false, query: '', scrollTop: 0, chipsLeft: 0 },
     drafts: {},   // 완료보고 작성 중인 값
     comments: {}, // 입력 중인 코멘트
     photos: {},   // 불러온 사진 { id: { 'site-0': src, before: src } }
@@ -111,11 +111,13 @@ FC.store = (() => {
   }
 
   function visibleItems() {
-    const { filter, trade, sort } = state.list;
+    const { filter, trade, sort, query } = state.list;
+    const word = query.trim().toLowerCase();
+    const found = (x) => !word || [x.title, x.desc, x.who, x.trade].some((v) => v.toLowerCase().includes(word));
     const rank = { '긴급': 0, '보통': 1, '낮음': 2 };
     const closed = (x) => (x.status === '종결' ? 1 : 0);
     return (state.items || [])
-      .filter((x) => (trade === '전체' || x.trade === trade) && matches(x, filter))
+      .filter((x) => (trade === '전체' || x.trade === trade) && matches(x, filter) && found(x))
       .sort((a, b) =>
         closed(a) - closed(b) ||
         (sort === 'urgent' ? rank[a.priority] - rank[b.priority] : 0) ||

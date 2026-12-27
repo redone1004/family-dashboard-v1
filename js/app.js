@@ -34,15 +34,21 @@ FC.app = (() => {
       chips: scroll('.chips-scroll', 'scrollLeft'),
       gallery: scroll('.gallery', 'scrollLeft'),
       key: document.activeElement?.dataset?.key,
+      caret: document.activeElement?.selectionStart,
     };
   }
 
-  function restore({ top, chips, gallery, key }) {
+  function restore({ top, chips, gallery, key, caret }) {
     const set = (sel, prop, value) => { const el = root.querySelector(sel); if (el) el[prop] = value; };
     set('.body', 'scrollTop', top);
     set('.chips-scroll', 'scrollLeft', chips);
     set('.gallery', 'scrollLeft', gallery);
-    if (key) root.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+    if (key) {
+      const el = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
+      el?.focus({ preventScroll: true });
+      /* 검색 중에 데이터가 바뀌어 다시 그려도 커서 위치 유지 */
+      if (el?.type === 'search' && caret != null) el.setSelectionRange(caret, caret);
+    }
     revealSelectedChip();
   }
 
